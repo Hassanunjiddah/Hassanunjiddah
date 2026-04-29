@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -8,116 +8,60 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import {
-  Camera,
-  CheckCircle,
-  XCircle,
-  Star,
-  Keyboard,
-  QrCode as QrCodeIcon,
-} from "@phosphor-icons/react";
-import { Html5Qrcode } from "html5-qrcode";
+import { CheckCircle, XCircle, Star } from "@phosphor-icons/react";
 
 export default function PublicCheckin() {
   const { sessionId } = useParams();
   const [session, setSession] = useState(null);
-  const [step, setStep] = useState("scan"); // scan, success, feedback, done
-  const [trainee, setTrainee] = useState(null);
-  const [scanning, setScanning] = useState(false);
+  const [step, setStep] = useState("form"); // form, success, feedback, done
   const [error, setError] = useState("");
-  const [employeeId, setEmployeeId] = useState("");
-  const [mode, setMode] = useState("qr"); // qr or manual
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({ name: "", department: "", employee_id: "" });
+  const [attendee, setAttendee] = useState(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
-  const html5Ref = useRef(null);
 
   useEffect(() => {
     api
       .get(`/sessions/${sessionId}/public`)
       .then((r) => setSession(r.data))
       .catch(() => setError("Session not found"));
-    return () => stopScan();
-    // eslint-disable-next-line
   }, [sessionId]);
 
-  const startScan = async () => {
-    setError("");
-    setScanning(true);
-    setTimeout(async () => {
-      try {
-        const html5 = new Html5Qrcode("public-qr-reader");
-        html5Ref.current = html5;
-        await html5.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 240, height: 240 } },
-          (text) => onDecoded(text),
-          () => {}
-        );
-      } catch (err) {
-        setError(err?.message || "Unable to access camera. Try the manual option.");
-        setScanning(false);
-      }
-    }, 100);
-  };
-
-  const stopScan = async () => {
-    try {
-      if (html5Ref.current) {
-        await html5Ref.current.stop();
-        await html5Ref.current.clear();
-        html5Ref.current = null;
-      }
-    } catch (_) {}
-    setScanning(false);
-  };
-
-  const onDecoded = async (token) => {
-    await stopScan();
-    await checkin(token);
-  };
-
-  const checkin = async (qrToken) => {
+  const submitCheckin = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
     try {
       const { data } = await api.post("/attendance/checkin", {
         session_id: sessionId,
-        qr_token: qrToken,
+        name: form.name.trim(),
+        department: form.department.trim(),
+        employee_id: form.employee_id.trim() || "",
       });
-      setTrainee({ ...data.trainee, _qr: qrToken, _status: data.status });
+      setAttendee({ ...data.attendee, _status: data.status });
       setStep("success");
     } catch (err) {
-      toast.error(err.response?.data?.detail || "Check-in failed");
-    }
-  };
-
-  const submitManual = async (e) => {
-    e.preventDefault();
-    // Look up trainee QR via a lightweight approach: ask backend for attendance using employee id?
-    // We don't expose trainee list publicly. Let user submit empId — backend matches employee_id via custom flow.
-    // Simpler: fall back via /attendance/checkin requires qr_token.
-    // We'll add a public lookup endpoint: /api/trainees/lookup?employee_id=...
-    try {
-      const { data } = await api.get(
-        `/trainees-public/lookup?employee_id=${encodeURIComponent(employeeId.trim())}`
-      );
-      await checkin(data.qr_token);
-    } catch (err) {
-      toast.error(err.response?.data?.detail || "Employee ID not found");
+      toast.error(err.response?.data?.detail || "Could not record attendance");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const submitFeedback = async (e) => {
     e.preventDefault();
+    setSubmitting(true);
     try {
       await api.post("/feedback", {
         session_id: sessionId,
-        trainee_qr: trainee?._qr,
         rating,
         comment,
-        trainee_name: trainee?.name,
+        trainee_name: attendee?.name,
       });
       setStep("done");
     } catch (err) {
       toast.error(err.response?.data?.detail || "Failed to submit feedback");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -181,107 +125,62 @@ export default function PublicCheckin() {
           </div>
         </Card>
 
-        {/* Steps */}
-        {step === "scan" && (
+        {/* Step 1: Name + Department */}
+        {step === "form" && (
           <Card className="rounded-sm border-gray-200 shadow-none p-6">
-            <div className="flex gap-2 mb-6">
-              <Button
-                variant={mode === "qr" ? "default" : "outline"}
-                onClick={() => {
-                  setMode("qr");
-                  stopScan();
-                }}
-                className={`flex-1 rounded-sm ${
-                  mode === "qr"
-                    ? "bg-gray-900 hover:bg-black"
-                    : "border-gray-300"
-                }`}
-                data-testid="public-mode-qr"
-              >
-                <QrCodeIcon size={16} className="mr-2" />
-                Scan QR
-              </Button>
-              <Button
-                variant={mode === "manual" ? "default" : "outline"}
-                onClick={() => {
-                  setMode("manual");
-                  stopScan();
-                }}
-                className={`flex-1 rounded-sm ${
-                  mode === "manual"
-                    ? "bg-gray-900 hover:bg-black"
-                    : "border-gray-300"
-                }`}
-                data-testid="public-mode-manual"
-              >
-                <Keyboard size={16} className="mr-2" />
-                Employee ID
-              </Button>
-            </div>
+            <div className="overline mb-2">Step 1 of 2</div>
+            <h2 className="font-display font-black text-2xl text-gray-900 mb-6">
+              Mark your attendance
+            </h2>
 
-            {mode === "qr" ? (
-              <>
-                <div className="scan-frame bg-gray-900 aspect-square relative">
-                  <div id="public-qr-reader" className="w-full h-full" />
-                  {!scanning && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-8 text-center">
-                      <Camera size={48} weight="thin" className="mb-4 opacity-70" />
-                      <p className="text-sm text-white/80 mb-6">
-                        Point camera at your personal QR code
-                      </p>
-                      <Button
-                        onClick={startScan}
-                        data-testid="public-start-scan"
-                        className="rounded-sm bg-white text-gray-900 hover:bg-gray-100"
-                      >
-                        Start Camera
-                      </Button>
-                    </div>
-                  )}
-                </div>
-                {scanning && (
-                  <div className="flex justify-center mt-4">
-                    <Button
-                      onClick={stopScan}
-                      variant="outline"
-                      className="rounded-sm border-gray-300"
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                )}
-                {error && (
-                  <div className="mt-4 p-3 rounded-sm border border-red-200 bg-red-50 text-sm text-red-700">
-                    {error}
-                  </div>
-                )}
-              </>
-            ) : (
-              <form onSubmit={submitManual} className="space-y-4">
-                <div className="space-y-2">
-                  <Label className="overline">Your Employee ID</Label>
-                  <Input
-                    required
-                    value={employeeId}
-                    onChange={(e) => setEmployeeId(e.target.value)}
-                    placeholder="e.g. CBN-1234"
-                    className="rounded-sm h-11 font-mono"
-                    data-testid="public-empid-input"
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  data-testid="public-empid-submit"
-                  className="w-full h-11 rounded-sm bg-gray-900 hover:bg-black"
-                >
-                  Mark Attendance
-                </Button>
-              </form>
-            )}
+            <form onSubmit={submitCheckin} className="space-y-4" data-testid="checkin-form">
+              <div className="space-y-2">
+                <Label className="overline">Full Name</Label>
+                <Input
+                  required
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="e.g. Aisha Bello"
+                  className="rounded-sm h-11"
+                  data-testid="checkin-name-input"
+                  autoFocus
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="overline">Department</Label>
+                <Input
+                  required
+                  value={form.department}
+                  onChange={(e) => setForm({ ...form, department: e.target.value })}
+                  placeholder="e.g. Risk Management"
+                  className="rounded-sm h-11"
+                  data-testid="checkin-dept-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="overline">Employee ID (optional)</Label>
+                <Input
+                  value={form.employee_id}
+                  onChange={(e) => setForm({ ...form, employee_id: e.target.value })}
+                  placeholder="e.g. CBN-1234"
+                  className="rounded-sm h-11 font-mono"
+                  data-testid="checkin-empid-input"
+                />
+              </div>
+              <Button
+                type="submit"
+                disabled={submitting}
+                data-testid="checkin-submit-button"
+                className="w-full h-11 rounded-sm bg-gray-900 hover:bg-black"
+              >
+                {submitting ? "Recording…" : "Mark Attendance →"}
+              </Button>
+            </form>
           </Card>
         )}
 
-        {step === "success" && trainee && (
+        {/* Step 2: Success */}
+        {step === "success" && attendee && (
           <Card
             className="rounded-sm border-gray-200 shadow-none p-8 text-center"
             data-testid="checkin-success"
@@ -292,20 +191,22 @@ export default function PublicCheckin() {
               className="mx-auto text-emerald-500 mb-4"
             />
             <div className="overline mb-2">
-              {trainee._status === "marked" ? "Attendance Recorded" : "Already Checked-in"}
+              {attendee._status === "marked"
+                ? "Attendance Recorded"
+                : "Already Checked-in"}
             </div>
             <h2 className="font-display font-black text-3xl text-gray-900 mb-2">
-              Welcome, {trainee.name}
+              Welcome, {attendee.name}
             </h2>
             <div className="font-mono text-xs text-gray-500 mb-8">
-              {trainee.employee_id} · {trainee.department}
+              {attendee.department}
             </div>
             <Button
               onClick={() => setStep("feedback")}
               data-testid="continue-feedback-button"
               className="rounded-sm bg-gray-900 hover:bg-black"
             >
-              Share Quick Feedback
+              Share Quick Feedback →
             </Button>
             <button
               onClick={() => setStep("done")}
@@ -316,6 +217,7 @@ export default function PublicCheckin() {
           </Card>
         )}
 
+        {/* Step 3: Feedback */}
         {step === "feedback" && (
           <Card className="rounded-sm border-gray-200 shadow-none p-6">
             <div className="overline mb-2">Step 2 of 2</div>
@@ -359,15 +261,17 @@ export default function PublicCheckin() {
 
               <Button
                 type="submit"
+                disabled={submitting}
                 data-testid="submit-feedback-button"
                 className="w-full h-11 rounded-sm bg-gray-900 hover:bg-black"
               >
-                Submit Feedback
+                {submitting ? "Submitting…" : "Submit Feedback"}
               </Button>
             </form>
           </Card>
         )}
 
+        {/* Step 4: Done */}
         {step === "done" && (
           <Card
             className="rounded-sm border-gray-200 shadow-none p-12 text-center"

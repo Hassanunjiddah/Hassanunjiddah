@@ -127,9 +127,9 @@ class TrainingSession(BaseModel):
 class AttendanceRecord(BaseModel):
     id: str
     session_id: str
-    trainee_id: str
+    trainee_id: Optional[str] = None
     trainee_name: str
-    employee_id: str
+    employee_id: Optional[str] = ""
     department: str
     marked_at: str
     method: str  # "qr" or "manual" or "self"
@@ -153,8 +153,17 @@ class FeedbackRecord(BaseModel):
 
 
 class CheckinRequest(BaseModel):
+    """Admin scan with personal QR token."""
     session_id: str
     qr_token: str
+
+
+class PublicCheckinRequest(BaseModel):
+    """Public self check-in with name + department."""
+    session_id: str
+    name: str
+    department: str
+    employee_id: Optional[str] = ""
 
 
 # ---------- Auth Endpoints ----------
@@ -335,10 +344,51 @@ async def _mark_attendance(session_id: str, qr_token: str, method: str) -> dict:
 
 
 @api_router.post("/attendance/checkin")
-async def public_checkin(payload: CheckinRequest):
-    """Public endpoint: trainee scans QR and submits to mark themselves present."""
-    result = await _mark_attendance(payload.session_id, payload.qr_token, "self")
-    return result
+async def public_checkin(payload: PublicCheckinRequest):
+    """Public endpoint: attendee submits name + department to mark themselves present.
+    No pre-registration or QR token required.
+    """
+    session = await db.sessions.find_one({"id": payload.session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    name = payload.name.strip()
+    department = payload.department.strip()
+    if not name or not department:
+        raise HTTPException(status_code=400, detail="Name and department are required")
+
+    # Case-insensitive duplicate check on (session, name, department)
+    import re
+    name_re = re.compile(f"^{re.escape(name)}$", re.IGNORECASE)
+    dept_re = re.compile(f"^{re.escape(department)}$", re.IGNORECASE)
+    existing = await db.attendance.find_one(
+        {"session_id": payload.session_id, "trainee_name": name_re, "department": dept_re},
+        {"_id": 0},
+    )
+    if existing:
+        return {
+            "status": "already_marked",
+            "attendee": {"name": existing["trainee_name"], "department": existing["department"]},
+            "record": existing,
+        }
+
+    doc = {
+        "id": str(uuid.uuid4()),
+        "session_id": payload.session_id,
+        "trainee_id": None,
+        "trainee_name": name,
+        "employee_id": (payload.employee_id or "").strip(),
+        "department": department,
+        "marked_at": datetime.now(timezone.utc).isoformat(),
+        "method": "self",
+    }
+    await db.attendance.insert_one(doc)
+    doc.pop("_id", None)
+    return {
+        "status": "marked",
+        "attendee": {"name": name, "department": department},
+        "record": doc,
+    }
 
 
 @api_router.post("/attendance/scan")
@@ -463,7 +513,12 @@ async def startup():
     await db.users.create_index("email", unique=True)
     await db.trainees.create_index("employee_id", unique=True)
     await db.trainees.create_index("qr_token", unique=True)
-    await db.attendance.create_index([("session_id", 1), ("trainee_id", 1)], unique=True)
+    # Drop legacy unique index that required trainee_id (incompatible with public name+dept check-in)
+    try:
+        await db.attendance.drop_index("session_id_1_trainee_id_1")
+    except Exception:
+        pass
+    await db.attendance.create_index([("session_id", 1), ("marked_at", -1)])
 
     admin_email = os.environ["ADMIN_EMAIL"].lower()
     admin_password = os.environ["ADMIN_PASSWORD"]
