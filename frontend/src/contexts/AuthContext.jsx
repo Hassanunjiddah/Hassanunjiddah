@@ -32,6 +32,16 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const refreshUser = async () => {
+    try {
+      const { data } = await api.get("/auth/me");
+      setUser(data);
+      return data;
+    } catch (_) {
+      return null;
+    }
+  };
+
   const logout = async () => {
     try {
       await api.post("/auth/logout");
@@ -41,7 +51,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

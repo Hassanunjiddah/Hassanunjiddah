@@ -9,6 +9,7 @@ import Trainees from "@/pages/Trainees";
 import Sessions from "@/pages/Sessions";
 import Attendance from "@/pages/Attendance";
 import Feedback from "@/pages/Feedback";
+import Settings from "@/pages/Settings";
 import PublicCheckin from "@/pages/PublicCheckin";
 
 function App() {
@@ -59,6 +60,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Feedback />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <Settings />
                 </ProtectedRoute>
               }
             />

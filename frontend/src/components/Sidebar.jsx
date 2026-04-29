@@ -6,6 +6,7 @@ import {
   Calendar,
   ClipboardText,
   ChatCircleDots,
+  Gear,
   SignOut,
 } from "@phosphor-icons/react";
 
@@ -15,6 +16,7 @@ const links = [
   { to: "/sessions", label: "Sessions", icon: Calendar, testid: "nav-sessions" },
   { to: "/attendance", label: "Attendance", icon: ClipboardText, testid: "nav-attendance" },
   { to: "/feedback", label: "Feedback", icon: ChatCircleDots, testid: "nav-feedback" },
+  { to: "/settings", label: "Settings", icon: Gear, testid: "nav-settings" },
 ];
 
 export default function Sidebar() {

@@ -90,6 +90,13 @@ class AdminPublic(BaseModel):
     role: str
 
 
+class ProfileUpdate(BaseModel):
+    current_password: str
+    email: Optional[EmailStr] = None
+    name: Optional[str] = None
+    new_password: Optional[str] = None
+
+
 class TraineeCreate(BaseModel):
     name: str
     employee_id: str
@@ -199,6 +206,55 @@ async def me(user: dict = Depends(get_current_admin)):
     return AdminPublic(id=user["id"], email=user["email"], name=user["name"], role=user["role"])
 
 
+@api_router.put("/auth/profile")
+async def update_profile(
+    payload: ProfileUpdate,
+    response: Response,
+    user: dict = Depends(get_current_admin),
+):
+    """Admin self-service: update email, display name, and/or password.
+    Current password is required for any change."""
+    full = await db.users.find_one({"id": user["id"]})
+    if not full or not verify_password(payload.current_password, full["password_hash"]):
+        raise HTTPException(status_code=401, detail="Current password is incorrect")
+
+    updates = {}
+    if payload.email and payload.email.lower() != full["email"]:
+        new_email = payload.email.lower()
+        clash = await db.users.find_one({"email": new_email, "id": {"$ne": user["id"]}})
+        if clash:
+            raise HTTPException(status_code=400, detail="Email already in use")
+        updates["email"] = new_email
+
+    if payload.name and payload.name.strip() and payload.name.strip() != full["name"]:
+        updates["name"] = payload.name.strip()
+
+    if payload.new_password:
+        if len(payload.new_password) < 6:
+            raise HTTPException(status_code=400, detail="New password must be at least 6 characters")
+        updates["password_hash"] = hash_password(payload.new_password)
+
+    if not updates:
+        return {"id": user["id"], "email": full["email"], "name": full["name"], "role": full["role"]}
+
+    await db.users.update_one({"id": user["id"]}, {"$set": updates})
+    fresh = await db.users.find_one({"id": user["id"]}, {"_id": 0, "password_hash": 0})
+
+    # Re-issue access token if email changed (jwt sub is user id but email is in claim)
+    new_token = create_access_token(fresh["id"], fresh["email"])
+    response.set_cookie(
+        key="access_token", value=new_token, httponly=True, secure=False,
+        samesite="lax", max_age=12 * 3600, path="/",
+    )
+    return {
+        "id": fresh["id"],
+        "email": fresh["email"],
+        "name": fresh["name"],
+        "role": fresh["role"],
+        "access_token": new_token,
+    }
+
+
 # ---------- Trainees ----------
 @api_router.post("/trainees", response_model=Trainee)
 async def create_trainee(payload: TraineeCreate, _: dict = Depends(get_current_admin)):
@@ -242,6 +298,41 @@ async def trainees_public_lookup(employee_id: str):
     if not trainee:
         raise HTTPException(status_code=404, detail="Employee ID not found")
     return trainee
+
+
+@api_router.get("/attendees")
+async def list_attendees(_: dict = Depends(get_current_admin)):
+    """Aggregate attendance records into a distinct attendee list (auto-populated from check-ins)."""
+    pipeline = [
+        {
+            "$group": {
+                "_id": {
+                    "name_lc": {"$toLower": {"$trim": {"input": "$trainee_name"}}},
+                    "dept_lc": {"$toLower": {"$trim": {"input": "$department"}}},
+                },
+                "name": {"$first": "$trainee_name"},
+                "department": {"$first": "$department"},
+                "employee_id": {"$first": "$employee_id"},
+                "sessions_attended": {"$addToSet": "$session_id"},
+                "last_seen": {"$max": "$marked_at"},
+                "first_seen": {"$min": "$marked_at"},
+            }
+        },
+        {
+            "$project": {
+                "_id": 0,
+                "name": 1,
+                "department": 1,
+                "employee_id": 1,
+                "sessions_count": {"$size": "$sessions_attended"},
+                "last_seen": 1,
+                "first_seen": 1,
+            }
+        },
+        {"$sort": {"last_seen": -1}},
+    ]
+    items = await db.attendance.aggregate(pipeline).to_list(5000)
+    return items
 
 
 # ---------- Sessions ----------
@@ -529,8 +620,10 @@ async def startup():
 
     admin_email = os.environ["ADMIN_EMAIL"].lower()
     admin_password = os.environ["ADMIN_PASSWORD"]
-    existing = await db.users.find_one({"email": admin_email})
-    if not existing:
+    # Seed admin only if no admin user exists. Once seeded, the admin can change
+    # email/password through the Settings UI; we don't override those changes on restart.
+    any_admin = await db.users.find_one({"role": "admin"})
+    if not any_admin:
         await db.users.insert_one({
             "id": str(uuid.uuid4()),
             "email": admin_email,
@@ -539,13 +632,7 @@ async def startup():
             "role": "admin",
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
-        logger.info("Seeded admin user: %s", admin_email)
-    elif not verify_password(admin_password, existing["password_hash"]):
-        await db.users.update_one(
-            {"email": admin_email},
-            {"$set": {"password_hash": hash_password(admin_password)}},
-        )
-        logger.info("Updated admin password for %s", admin_email)
+        logger.info("Seeded initial admin user: %s", admin_email)
 
 
 @app.on_event("shutdown")
