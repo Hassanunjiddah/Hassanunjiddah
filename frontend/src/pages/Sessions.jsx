@@ -12,6 +12,16 @@ import {
   DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -33,6 +43,7 @@ export default function Sessions() {
   const [sessions, setSessions] = useState([]);
   const [open, setOpen] = useState(false);
   const [qrSession, setQrSession] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const qrRef = useRef(null);
   const today = new Date().toISOString().slice(0, 10);
   const [form, setForm] = useState({
@@ -67,11 +78,16 @@ export default function Sessions() {
     load();
   };
 
-  const onDelete = async (id) => {
-    if (!window.confirm("Delete this session and all related attendance/feedback?")) return;
-    await api.delete(`/sessions/${id}`);
-    toast.success("Session deleted");
-    load();
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await api.delete(`/sessions/${deleteTarget.id}`);
+      toast.success("Session deleted");
+      setDeleteTarget(null);
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Failed to delete session");
+    }
   };
 
   return (
@@ -227,17 +243,62 @@ export default function Sessions() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => onDelete(s.id)}
+                  onClick={() => setDeleteTarget(s)}
                   data-testid={`delete-session-${s.id}`}
-                  className="rounded-sm border-gray-300 text-red-600 hover:text-red-700 hover:bg-red-50"
+                  className="rounded-sm border-gray-300 text-red-600 hover:text-red-700 hover:bg-red-50 hover:border-red-300"
                 >
-                  <Trash size={14} />
+                  <Trash size={14} className="mr-1.5" />
+                  Delete
                 </Button>
               </div>
             </Card>
           ))}
         </div>
       )}
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+      >
+        <AlertDialogContent className="rounded-sm" data-testid="delete-session-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display tracking-tight">
+              Delete this session?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget && (
+                <span className="block">
+                  <span className="font-medium text-gray-900">
+                    "{deleteTarget.title}"
+                  </span>{" "}
+                  on{" "}
+                  <span className="font-mono text-xs">
+                    {deleteTarget.session_date}
+                  </span>{" "}
+                  will be permanently removed, along with all attendance records and
+                  feedback collected for this session. This cannot be undone.
+                </span>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className="rounded-sm"
+              data-testid="cancel-delete-session"
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="rounded-sm bg-red-600 hover:bg-red-700 text-white"
+              data-testid="confirm-delete-session"
+            >
+              Yes, delete session
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Session QR Poster Modal */}
       <Dialog open={!!qrSession} onOpenChange={(o) => !o && setQrSession(null)}>

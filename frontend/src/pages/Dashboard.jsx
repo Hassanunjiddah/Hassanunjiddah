@@ -55,8 +55,9 @@ export default function Dashboard() {
     <Layout title="Operations Dashboard" subtitle="Daily Overview">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <StatCard
-          label="Total Trainees"
-          value={stats?.total_trainees ?? "—"}
+          label="Total Attendees"
+          value={stats?.total_attendees ?? "—"}
+          sub="Distinct people checked in"
           icon={Users}
           accent="blue"
         />

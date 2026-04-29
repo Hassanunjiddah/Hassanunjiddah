@@ -464,7 +464,6 @@ async def list_feedback(
 @api_router.get("/stats/dashboard")
 async def dashboard_stats(_: dict = Depends(get_current_admin)):
     today = date.today().isoformat()
-    total_trainees = await db.trainees.count_documents({})
     total_sessions = await db.sessions.count_documents({})
     active_session = await db.sessions.find_one({"is_active": True}, {"_id": 0})
     today_attendance = 0
@@ -472,6 +471,14 @@ async def dashboard_stats(_: dict = Depends(get_current_admin)):
         today_attendance = await db.attendance.count_documents(
             {"session_id": active_session["id"]}
         )
+
+    # Distinct attendees across all attendance records (case-insensitive name+dept)
+    seen = set()
+    async for a in db.attendance.find({}, {"_id": 0, "trainee_name": 1, "department": 1}):
+        key = (a.get("trainee_name", "").strip().lower(), a.get("department", "").strip().lower())
+        if key[0] and key[1]:
+            seen.add(key)
+    total_attendees = len(seen)
 
     # Attendance trend last 7 days (group by date)
     sessions_all = await db.sessions.find({}, {"_id": 0}).to_list(1000)
@@ -497,7 +504,7 @@ async def dashboard_stats(_: dict = Depends(get_current_admin)):
 
     return {
         "today": today,
-        "total_trainees": total_trainees,
+        "total_attendees": total_attendees,
         "total_sessions": total_sessions,
         "active_session": active_session,
         "today_attendance": today_attendance,
