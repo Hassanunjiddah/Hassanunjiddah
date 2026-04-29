@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import Layout from "@/components/Layout";
 import api from "@/lib/api";
 import { Card } from "@/components/ui/card";
@@ -155,6 +156,14 @@ export default function Dashboard() {
                   </span>
                 </div>
               </div>
+              <Link to="/sessions" className="block mt-5">
+                <button
+                  data-testid="dashboard-show-qr"
+                  className="w-full bg-gray-900 hover:bg-black text-white text-sm font-medium rounded-sm py-2.5 transition-colors"
+                >
+                  Show Session QR →
+                </button>
+              </Link>
             </div>
           ) : (
             <div className="text-sm text-gray-500 py-12 text-center">

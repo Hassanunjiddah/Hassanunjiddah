@@ -4,7 +4,6 @@ import {
   House,
   Users,
   Calendar,
-  QrCode,
   ClipboardText,
   ChatCircleDots,
   SignOut,
@@ -14,7 +13,6 @@ const links = [
   { to: "/", label: "Dashboard", icon: House, end: true, testid: "nav-dashboard" },
   { to: "/trainees", label: "Trainees", icon: Users, testid: "nav-trainees" },
   { to: "/sessions", label: "Sessions", icon: Calendar, testid: "nav-sessions" },
-  { to: "/scan", label: "QR Scanner", icon: QrCode, testid: "nav-scan" },
   { to: "/attendance", label: "Attendance", icon: ClipboardText, testid: "nav-attendance" },
   { to: "/feedback", label: "Feedback", icon: ChatCircleDots, testid: "nav-feedback" },
 ];

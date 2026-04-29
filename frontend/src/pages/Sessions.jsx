@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Layout from "@/components/Layout";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -15,12 +15,25 @@ import {
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Plus, Trash, CheckCircle, Calendar, MapPin, User } from "@phosphor-icons/react";
-import { Link } from "react-router-dom";
+import { QRCodeCanvas } from "qrcode.react";
+import {
+  Plus,
+  Trash,
+  CheckCircle,
+  Calendar,
+  MapPin,
+  User,
+  QrCode,
+  Download,
+  Printer,
+  Copy,
+} from "@phosphor-icons/react";
 
 export default function Sessions() {
   const [sessions, setSessions] = useState([]);
   const [open, setOpen] = useState(false);
+  const [qrSession, setQrSession] = useState(null);
+  const qrRef = useRef(null);
   const today = new Date().toISOString().slice(0, 10);
   const [form, setForm] = useState({
     title: "",
@@ -198,15 +211,19 @@ export default function Sessions() {
                     Activate
                   </Button>
                 )}
-                <Link to={`/checkin/${s.id}`} className={s.is_active ? "flex-1" : ""}>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="rounded-sm border-gray-300 w-full"
-                  >
-                    Public Link
-                  </Button>
-                </Link>
+                <Button
+                  size="sm"
+                  onClick={() => setQrSession(s)}
+                  data-testid={`show-qr-${s.id}`}
+                  className={`rounded-sm ${
+                    s.is_active
+                      ? "bg-gray-900 hover:bg-black flex-1"
+                      : "bg-white text-gray-900 border border-gray-300 hover:bg-gray-50"
+                  }`}
+                >
+                  <QrCode size={14} className="mr-1.5" />
+                  Show QR
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"
@@ -221,6 +238,144 @@ export default function Sessions() {
           ))}
         </div>
       )}
+
+      {/* Session QR Poster Modal */}
+      <Dialog open={!!qrSession} onOpenChange={(o) => !o && setQrSession(null)}>
+        <DialogContent className="rounded-sm max-w-lg p-0 overflow-hidden">
+          <DialogHeader className="px-6 pt-6 pb-2 print:hidden">
+            <DialogTitle className="font-display tracking-tight">
+              Session QR · Attendees Scan to Check-in
+            </DialogTitle>
+          </DialogHeader>
+          {qrSession && (
+            <SessionQRPoster
+              session={qrSession}
+              qrRef={qrRef}
+              onClose={() => setQrSession(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </Layout>
+  );
+}
+
+function SessionQRPoster({ session, qrRef, onClose }) {
+  const checkinUrl = `${window.location.origin}/checkin/${session.id}`;
+
+  const downloadQR = () => {
+    if (!qrRef.current) return;
+    const canvas = qrRef.current.querySelector("canvas");
+    if (!canvas) return;
+    const url = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `session-${session.id.slice(0, 8)}-qr.png`;
+    a.click();
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(checkinUrl);
+      toast.success("Link copied");
+    } catch (_) {
+      toast.error("Could not copy");
+    }
+  };
+
+  return (
+    <div>
+      {/* Printable Poster */}
+      <div
+        ref={qrRef}
+        id="session-qr-poster"
+        className="bg-white p-8 print:p-12"
+        data-testid="session-qr-poster"
+      >
+        <div className="border-2 border-gray-900 rounded-sm p-6 print:p-10">
+          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-300">
+            <div className="w-10 h-10 bg-gray-900 flex items-center justify-center rounded-sm">
+              <span className="font-display font-black text-white text-sm">CBN</span>
+            </div>
+            <div>
+              <div className="overline text-[10px]">Training · Kigali</div>
+              <div className="font-display font-bold text-sm text-gray-900">
+                Daily Attendance & Feedback
+              </div>
+            </div>
+          </div>
+
+          <div className="overline mb-2">Today's Session</div>
+          <h2 className="font-display font-black text-2xl text-gray-900 leading-tight mb-1">
+            {session.title}
+          </h2>
+          <div className="text-sm text-gray-600 mb-6">
+            {session.trainer} · {session.session_date}
+          </div>
+
+          <div className="flex flex-col items-center bg-gray-50 border border-dashed border-gray-300 rounded-sm py-6 mb-6">
+            <QRCodeCanvas
+              value={checkinUrl}
+              size={240}
+              level="H"
+              includeMargin
+            />
+            <div className="overline mt-4 text-[10px]">Scan with phone camera</div>
+          </div>
+
+          <div className="text-center">
+            <div className="overline mb-1">Or open this link</div>
+            <div className="font-mono text-[11px] text-gray-700 break-all px-2">
+              {checkinUrl}
+            </div>
+          </div>
+
+          <div className="mt-6 pt-4 border-t border-gray-300 grid grid-cols-3 gap-4 text-center">
+            <div>
+              <div className="font-display font-black text-lg text-gray-900">1</div>
+              <div className="overline text-[9px] mt-1">Scan</div>
+            </div>
+            <div>
+              <div className="font-display font-black text-lg text-gray-900">2</div>
+              <div className="overline text-[9px] mt-1">Check-in</div>
+            </div>
+            <div>
+              <div className="font-display font-black text-lg text-gray-900">3</div>
+              <div className="overline text-[9px] mt-1">Feedback</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Action Bar */}
+      <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex gap-2 print:hidden">
+        <Button
+          onClick={downloadQR}
+          data-testid="download-session-qr"
+          className="flex-1 rounded-sm bg-gray-900 hover:bg-black"
+        >
+          <Download size={16} className="mr-2" />
+          Download
+        </Button>
+        <Button
+          onClick={() => window.print()}
+          variant="outline"
+          className="rounded-sm border-gray-300"
+          data-testid="print-session-qr"
+        >
+          <Printer size={16} className="mr-2" />
+          Print
+        </Button>
+        <Button
+          onClick={copyLink}
+          variant="outline"
+          className="rounded-sm border-gray-300"
+          data-testid="copy-session-link"
+        >
+          <Copy size={16} className="mr-2" />
+          Copy Link
+        </Button>
+      </div>
+    </div>
   );
 }

@@ -7,7 +7,6 @@ import Login from "@/pages/Login";
 import Dashboard from "@/pages/Dashboard";
 import Trainees from "@/pages/Trainees";
 import Sessions from "@/pages/Sessions";
-import Scanner from "@/pages/Scanner";
 import Attendance from "@/pages/Attendance";
 import Feedback from "@/pages/Feedback";
 import PublicCheckin from "@/pages/PublicCheckin";
@@ -44,14 +43,6 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Sessions />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/scan"
-              element={
-                <ProtectedRoute>
-                  <Scanner />
                 </ProtectedRoute>
               }
             />
