@@ -1,0 +1,116 @@
+{
+  "theme": "LIGHT",
+  "archetype": "4 (Swiss & High-Contrast)",
+  "rationale": "For an administrative dashboard managing training attendance, authority, function, and clarity are paramount. A Swiss & High-Contrast archetype ensures dense data scanability, objective framing of the QR processes, and a strict professional hierarchy suitable for Central Bank (CBN) personnel in Kigali.",
+  "colors": {
+    "background": "#F9FAFB",
+    "surface": "#FFFFFF",
+    "primary": "#0A0A0A",
+    "primary_foreground": "#FFFFFF",
+    "secondary": "#E5E7EB",
+    "secondary_foreground": "#111827",
+    "border": "#E2E8F0",
+    "text_main": "#111827",
+    "text_muted": "#6B7280",
+    "status": {
+      "success": "#10B981",
+      "success_bg": "#D1FAE5",
+      "danger": "#EF4444",
+      "danger_bg": "#FEE2E2",
+      "warning": "#F59E0B",
+      "warning_bg": "#FEF3C7",
+      "info": "#3B82F6",
+      "info_bg": "#DBEAFE"
+    }
+  },
+  "typography": {
+    "fonts": {
+      "headings": "'Chivo', sans-serif",
+      "body": "'IBM Plex Sans', sans-serif",
+      "mono": "'JetBrains Mono', monospace"
+    },
+    "hierarchy": {
+      "h1": "text-4xl sm:text-5xl font-black tracking-tight leading-none text-gray-900",
+      "h2": "text-2xl sm:text-3xl font-bold tracking-tight text-gray-900",
+      "h3": "text-xl sm:text-2xl font-semibold tracking-tight text-gray-900",
+      "h4": "text-lg sm:text-xl font-medium tracking-tight text-gray-900",
+      "body": "text-base font-normal leading-relaxed text-gray-700",
+      "small": "text-sm font-medium tracking-wide text-gray-500",
+      "overline": "text-xs font-bold uppercase tracking-[0.2em] text-gray-500"
+    }
+  },
+  "spacing_and_layout": {
+    "grid_strategy": "MODE B: The 'Control Room' Grid",
+    "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "padding": {
+      "card": "p-6 sm:p-8",
+      "section": "py-12 sm:py-16"
+    },
+    "gap": {
+      "standard": "gap-6",
+      "dense": "gap-4"
+    },
+    "alignment": "Strict left-alignment for all data grids, tables, and form inputs to maximize scanning efficiency. Center alignment only used for empty states or the central QR Code display."
+  },
+  "surface_strategies": {
+    "cards": "Flat background (#FFFFFF), sharp 1px border (border-slate-200), rounded-sm (max 4px). NO drop shadows by default. On hover: slight lift (-translate-y-0.5) and shadow-sm.",
+    "header": "Solid White background with a hard 1px bottom border. No glassmorphism to maintain clinical professional feel.",
+    "modals": "Solid white backgrounds with heavy shadow-2xl, sharp corners (rounded-sm), and a distinct 1px border-slate-900/10."
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-gray-900 hover:bg-black text-white rounded-sm px-6 py-2.5 font-medium transition-colors focus:ring-2 focus:ring-gray-900 focus:ring-offset-2",
+      "secondary": "bg-white hover:bg-gray-50 text-gray-900 border border-gray-200 rounded-sm px-6 py-2.5 font-medium transition-colors"
+    },
+    "inputs": {
+      "base": "rounded-sm border-gray-300 shadow-sm focus:border-gray-900 focus:ring-gray-900 text-base"
+    },
+    "qr_display": {
+      "wrapper": "p-8 bg-white border-2 border-gray-200 border-dashed rounded-md flex flex-col items-center justify-center space-y-4"
+    },
+    "tables": {
+      "base": "w-full text-sm text-left text-gray-600",
+      "header": "text-xs text-gray-900 uppercase bg-gray-50 border-y border-gray-200",
+      "row": "bg-white border-b border-gray-200 hover:bg-gray-50 transition-colors"
+    }
+  },
+  "motion_and_interactions": {
+    "hover_states": "Crisp, fast transitions. transition-all duration-200 ease-in-out.",
+    "focus_states": "High contrast ring. focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900",
+    "entrance": "Subtle fade-in for data blocks (opacity 0 to 1 over 300ms). No heavy bouncing or sliding."
+  },
+  "assets": {
+    "icons": {
+      "library": "@phosphor-icons/react",
+      "instructions": "Use Phosphor Icons in Duotone or Regular weight. Install via `yarn add @phosphor-icons/react`. Use icons for all major actions (Scan, Generate, Dashboard, Users, Reports)."
+    },
+    "images": {
+      "auth_background": {
+        "url": "https://images.unsplash.com/photo-1687986261123-b17f08f2796c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NjZ8MHwxfHNlYXJjaHwxfHxLaWdhbGklMjBSd2FuZGF8ZW58MHx8fHwxNzc3NDU0MTQ3fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Kigali Rwanda cityscape at sunset. Use this as an ambient, desaturated background for the admin login screen."
+      },
+      "training_hero": {
+        "url": "https://images.unsplash.com/photo-1776039213401-f95bfd9c516a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzd8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBjb3Jwb3JhdGUlMjB0cmFpbmluZyUyMHJvb218ZW58MHx8fHwxNzc3NDU0MTM3fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Professional corporate training room. Use this in the empty states of the trainee management page or feedback success screen."
+      },
+      "qr_concept": {
+        "url": "https://images.unsplash.com/photo-1685575112968-7dd67bc447b4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjV8MHwxfHNlYXJjaHwxfHxRUiUyMGNvZGUlMjBzY2FuJTIwdGVjaG5vbG9neXxlbnwwfHx8fDE3Nzc0NTQxMzd8MA&ixlib=rb-4.1.0&q=85",
+        "description": "QR Code scanning technology reference. Can be used in onboarding modals or info cards explaining the attendance process."
+      }
+    }
+  },
+  "accessibility_and_testing": {
+    "contrast": "All text must pass WCAG AA standards (minimum 4.5:1 for body text).",
+    "test_attributes": "All interactive elements (buttons, inputs, menu items, table rows) MUST include `data-testid` attributes (e.g., `data-testid=\"generate-qr-button\"`).",
+    "forms": "All forms must have explicit labels and high-contrast focus states."
+  },
+  "instructions_to_main_agent": [
+    "Ensure all dashboard pages feature a consistent left sidebar or top navigation with high-contrast text.",
+    "Use Shadcn UI for the foundational components (Table, Dialog, Form, Card), but override their rounded styles to `rounded-sm` (4px maximum) and ensure borders are exactly 1px solid gray-200.",
+    "Do NOT use standard HTML input types for complex selections; rely strictly on Shadcn's robust components.",
+    "Implement Recharts for any attendance trends or reports on the dashboard, utilizing the defined color palette (Green, Red, Yellow for statuses).",
+    "For the QR Code rendering, use a robust library like `qrcode.react`. It should be cleanly presented in a high-contrast container.",
+    "Ensure the QR Scanner interface clearly handles permissions and error states (e.g., camera blocked) with distinct textual feedback.",
+    "Feedback forms should be heavily structured, utilizing Shadcn Forms to maintain alignment and validation aesthetics."
+  ]
+}
